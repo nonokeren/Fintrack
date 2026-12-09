@@ -10,6 +10,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+
+data class CategoryBreakdownItem(
+    val categoryName: String,
+    val colorHex: String,
+    val amount: Long,
+    val percentage: Float
+)
 
 data class HomeUiState(
     val isLoading: Boolean = false,
@@ -18,7 +28,22 @@ data class HomeUiState(
     val totalExpense: Long = 0L,
     val transactions: List<TransactionDto> = emptyList(),
     val categoryMap: Map<String, CategoryDto> = emptyMap(),
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    // Widget 1: Pengeluaran Hari Ini
+    val todayExpense: Long = 0L,
+    val todayTransactionCount: Int = 0,
+    val dailySafeLimit: Long = 0L,
+    // Widget 2: Sisa Anggaran
+    val totalBudgetLimit: Long = 0L,
+    val remainingBudget: Long = 0L,
+    val lowestBudgetCategoryName: String? = null,
+    val lowestBudgetRemaining: Long = 0L,
+    // Widget 3: Kategori Terbesar Bulan Ini
+    val topCategoryName: String = "Belum ada",
+    val topCategoryColorHex: String = "#F59E0B",
+    val topCategoryPercentage: Int = 0,
+    val topCategoryChangePercent: Int? = null,
+    val monthCategoryBreakdown: List<CategoryBreakdownItem> = emptyList()
 )
 
 class HomeViewModel : ViewModel() {
@@ -32,6 +57,7 @@ class HomeViewModel : ViewModel() {
             try {
                 val categories = RetrofitClient.apiService.getCategories()
                 val allTransactions = RetrofitClient.apiService.getAllTransactions()
+                val catMap = categories.associateBy { it.id }
 
                 val userTransactions = if (!userId.isNullOrBlank()) {
                     allTransactions.filter { it.userId == userId || it.userId == null }
@@ -43,18 +69,90 @@ class HomeViewModel : ViewModel() {
                     .filter { it.type.equals("income", ignoreCase = true) }
                     .sumOf { it.amount }
 
-                val expense = userTransactions
+                val expenses = userTransactions
                     .filter { it.type.equals("expense", ignoreCase = true) }
-                    .sumOf { it.amount }
+
+                val totalExpense = expenses.sumOf { it.amount }
+
+                // --- Perhitungan Tanggal ---
+                val todayStr = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+                val currentMonthPrefix = YearMonth.now().toString() // yyyy-MM
+                val prevMonthPrefix = YearMonth.now().minusMonths(1).toString()
+
+                // 1. Pengeluaran Hari Ini
+                val todayExpenses = expenses.filter { it.transactionDate.startsWith(todayStr) }
+                val todayExpenseSum = todayExpenses.sumOf { it.amount }
+                val todayTxCount = userTransactions.count { it.transactionDate.startsWith(todayStr) }
+
+                // 2. Anggaran & Batas Aman Harian (dari budget_limit kategori)
+                val monthExpenses = expenses.filter { it.transactionDate.startsWith(currentMonthPrefix) }
+                val totalBudget = categories.sumOf { it.budgetLimit }
+                val totalMonthExpense = monthExpenses.sumOf { it.amount }
+                val remainingBudget = (totalBudget - totalMonthExpense).coerceAtLeast(0L)
+                val dailySafe = if (totalBudget > 0L) totalBudget / 30L else 50_000L
+
+                val categoryRemains = categories
+                    .filter { it.budgetLimit > 0L }
+                    .map { cat ->
+                        val spent = monthExpenses.filter { it.categoryId == cat.id }.sumOf { it.amount }
+                        cat.name to (cat.budgetLimit - spent)
+                    }
+                val lowestCat = categoryRemains.minByOrNull { it.second }
+
+                // 3. Kategori Terbesar Bulan Ini
+                val groupedByCat = monthExpenses.groupBy { it.categoryId }
+                    .mapValues { entry -> entry.value.sumOf { it.amount } }
+                    .toList()
+                    .sortedByDescending { it.second }
+
+                val breakdown = if (totalMonthExpense > 0L) {
+                    groupedByCat.map { (catId, amt) ->
+                        val cat = catMap[catId]
+                        CategoryBreakdownItem(
+                            categoryName = cat?.name ?: "Lainnya",
+                            colorHex = cat?.colorHex ?: "#3B82F6",
+                            amount = amt,
+                            percentage = amt.toFloat() / totalMonthExpense.toFloat()
+                        )
+                    }
+                } else emptyList()
+
+                val topPair = groupedByCat.firstOrNull()
+                val topCatDto = topPair?.let { catMap[it.first] }
+                val topPct = if (topPair != null && totalMonthExpense > 0L) {
+                    ((topPair.second * 100.0) / totalMonthExpense).toInt()
+                } else 0
+
+                val prevMonthTopSpent = if (topPair != null) {
+                    expenses.filter {
+                        it.transactionDate.startsWith(prevMonthPrefix) && it.categoryId == topPair.first
+                    }.sumOf { it.amount }
+                } else 0L
+
+                val changePct = if (topPair != null && prevMonthTopSpent > 0L) {
+                    (((topPair.second - prevMonthTopSpent) * 100.0) / prevMonthTopSpent).toInt()
+                } else null
 
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        totalBalance = income - expense,
+                        totalBalance = income - totalExpense,
                         totalIncome = income,
-                        totalExpense = expense,
+                        totalExpense = totalExpense,
                         transactions = userTransactions,
-                        categoryMap = categories.associateBy { cat -> cat.id }
+                        categoryMap = catMap,
+                        todayExpense = todayExpenseSum,
+                        todayTransactionCount = todayTxCount,
+                        dailySafeLimit = dailySafe,
+                        totalBudgetLimit = totalBudget,
+                        remainingBudget = remainingBudget,
+                        lowestBudgetCategoryName = lowestCat?.first,
+                        lowestBudgetRemaining = lowestCat?.second?.coerceAtLeast(0L) ?: 0L,
+                        topCategoryName = topCatDto?.name ?: "Belum ada",
+                        topCategoryColorHex = topCatDto?.colorHex ?: "#F59E0B",
+                        topCategoryPercentage = topPct,
+                        topCategoryChangePercent = changePct,
+                        monthCategoryBreakdown = breakdown
                     )
                 }
             } catch (e: Exception) {

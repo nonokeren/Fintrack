@@ -121,7 +121,18 @@ fun FintrackNavGraph(
                 userName = authState.userName ?: "Pengguna",
                 uiState = homeState,
                 onProfileClick = { navController.navigate(Screen.Profil.route) },
-                onSeeAllTransactionsClick = { navController.navigate(Screen.Transaksi.route) },
+                onSeeAllTransactionsClick = {
+                    navController.navigate(Screen.Transaksi.route) {
+                        popUpTo(Screen.Beranda.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+                onSeeBudgetClick = {
+                    navController.navigate(Screen.Anggaran.route) {
+                        popUpTo(Screen.Beranda.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
                 onTransactionClick = { tx ->
                     navController.navigate(Screen.DetailTransaksi.createRoute(tx.id))
                 }
