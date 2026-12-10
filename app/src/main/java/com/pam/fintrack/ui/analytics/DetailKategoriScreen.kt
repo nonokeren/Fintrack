@@ -21,8 +21,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.pam.fintrack.data.dummy.DummyData
 import com.pam.fintrack.data.model.CategorySummary
+import com.pam.fintrack.ui.home.formatRupiah
 import com.pam.fintrack.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,18 +34,48 @@ fun DetailKategoriScreen(
     onTransactionClick: (String) -> Unit = {},
     onSetBudgetClick: (String) -> Unit
 ) {
-    val category = categories.find { it.id == categoryId }
+    val category = categories.find { it.id.equals(categoryId, ignoreCase = true) }
         ?: categories.firstOrNull()
-        ?: DummyData.categorySummaries.first()
+
+    if (category == null) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text("Detail Kategori", color = NE09) },
+                    navigationIcon = {
+                        IconButton(onClick = onBackClick) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Kembali",
+                                tint = NE09
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFFAFAFA))
+                )
+            },
+            containerColor = Color(0xFFFAFAFA)
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = PR05)
+            }
+        }
+        return
+    }
 
     val isUp = category.trendPercentage > 0
     val trendBg = if (isUp) DR01 else SS01
     val trendColor = if (isUp) DR00 else SS00
     val trendText = when {
         category.previousAmount == 0L -> "Data baru bulan ini"
-        isUp -> "Naik ${kotlin.math.abs(category.trendPercentage)}% dari bulan lalu (${DummyData.formatRupiah(category.previousAmount)})"
-        category.trendPercentage < 0 -> "Turun ${kotlin.math.abs(category.trendPercentage)}% dari bulan lalu (${DummyData.formatRupiah(category.previousAmount)})"
-        else -> "Sama dengan bulan lalu (${DummyData.formatRupiah(category.previousAmount)})"
+        isUp -> "Naik ${kotlin.math.abs(category.trendPercentage)}% dari bulan lalu (${formatRupiah(category.previousAmount)})"
+        category.trendPercentage < 0 -> "Turun ${kotlin.math.abs(category.trendPercentage)}% dari bulan lalu (${formatRupiah(category.previousAmount)})"
+        else -> "Sama dengan bulan lalu (${formatRupiah(category.previousAmount)})"
     }
 
     Scaffold(
@@ -150,7 +180,7 @@ fun DetailKategoriScreen(
                                 color = NE06
                             )
                             Text(
-                                text = DummyData.formatRupiah(category.amount),
+                                text = formatRupiah(category.amount),
                                 style = MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = NE09
@@ -248,7 +278,7 @@ fun DetailKategoriScreen(
                                         )
                                     }
                                     Text(
-                                        text = DummyData.formatRupiah(freqItem.totalAmount),
+                                        text = formatRupiah(freqItem.totalAmount),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = NE09
@@ -349,7 +379,7 @@ fun DetailKategoriScreen(
                                 }
                             }
                             Text(
-                                text = "-${DummyData.formatRupiah(trx.amount)}",
+                                text = "-${formatRupiah(trx.amount)}",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = NE09

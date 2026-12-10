@@ -28,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.pam.fintrack.data.dummy.DummyData
 import com.pam.fintrack.data.model.CategorySummary
 import com.pam.fintrack.ui.theme.*
 import com.pam.fintrack.viewmodel.AnalyticsPeriod
@@ -427,7 +426,11 @@ private fun formatShortRupiah(amount: Long): String {
         else -> "Rp $amount"
     }
 }
-
+fun formatRupiah(amount: Long): String {
+    val format = java.text.NumberFormat.getCurrencyInstance(Locale("in", "ID"))
+    format.maximumFractionDigits = 0
+    return format.format(amount)
+}
 @Composable
 fun DonutChart(
     categories: List<CategorySummary>,
@@ -510,7 +513,7 @@ fun CategoryRankItem(
                     color = NE09
                 )
                 Text(
-                    text = DummyData.formatRupiah(category.amount),
+                    text = formatRupiah(category.amount),
                     style = MaterialTheme.typography.bodySmall,
                     color = NE06
                 )
