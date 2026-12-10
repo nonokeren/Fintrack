@@ -1,6 +1,7 @@
 package com.pam.fintrack.ui.analytics
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,6 +31,7 @@ fun DetailKategoriScreen(
     categoryId: String,
     categories: List<CategorySummary> = emptyList(),
     onBackClick: () -> Unit,
+    onTransactionClick: (String) -> Unit = {},
     onSetBudgetClick: (String) -> Unit
 ) {
     val category = categories.find { it.id == categoryId }
@@ -293,7 +295,14 @@ fun DetailKategoriScreen(
                     Card(
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = Color.White),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable {
+                                if (trx.id.isNotBlank()) {
+                                    onTransactionClick(trx.id)
+                                }
+                            }
                     ) {
                         Row(
                             modifier = Modifier

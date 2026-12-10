@@ -15,15 +15,14 @@ import androidx.navigation.navArgument
 import com.pam.fintrack.data.viewmodel.HomeViewModel
 import com.pam.fintrack.ui.analytics.AnalisisScreen
 import com.pam.fintrack.ui.analytics.DetailKategoriScreen
-import com.pam.fintrack.ui.budget.AnggaranScreen
-import com.pam.fintrack.ui.budget.AturAnggaranScreen
-import com.pam.fintrack.ui.catat.CatatScreen
-import com.pam.fintrack.ui.pengaturan.PengaturanScreen
 import com.pam.fintrack.ui.auth.LoginScreen
 import com.pam.fintrack.ui.auth.RegisterScreen
 import com.pam.fintrack.ui.auth.SplashScreen
+import com.pam.fintrack.ui.budget.AnggaranScreen
+import com.pam.fintrack.ui.budget.AturAnggaranScreen
+import com.pam.fintrack.ui.catat.CatatScreen
 import com.pam.fintrack.ui.home.BerandaScreen
-import com.pam.fintrack.ui.placeholder.PlaceholderScreen
+import com.pam.fintrack.ui.pengaturan.PengaturanScreen
 import com.pam.fintrack.ui.profile.ProfilScreen
 import com.pam.fintrack.ui.transaction.DetailTransaksiScreen
 import com.pam.fintrack.ui.transaction.TransaksiScreen
@@ -137,11 +136,18 @@ fun FintrackNavGraph(
                         launchSingleTop = true
                     }
                 },
+                onTopCategoryClick = { categoryId ->
+                    if (analyticsState.categories.isEmpty()) {
+                        analyticsViewModel.fetchAnalyticsData(authState.userId)
+                    }
+                    navController.navigate(Screen.DetailKategori.createRoute(categoryId))
+                },
                 onTransactionClick = { tx ->
                     navController.navigate(Screen.DetailTransaksi.createRoute(tx.id))
                 }
             )
         }
+
         composable(Screen.Transaksi.route) {
             val homeState by homeViewModel.uiState.collectAsState()
             TransaksiScreen(
@@ -151,6 +157,7 @@ fun FintrackNavGraph(
                 }
             )
         }
+
         composable(Screen.Catat.route) { entry ->
             val pesan by entry.savedStateHandle.getStateFlow<String?>(KEY_PESAN, null).collectAsState()
             CatatScreen(
@@ -160,6 +167,7 @@ fun FintrackNavGraph(
                 onBack = { navController.popBackStack() },
                 onSaved = { msg ->
                     homeViewModel.fetchDashboardData(authState.userId)
+                    analyticsViewModel.fetchAnalyticsData(authState.userId)
                     navController.kembaliDenganPesan(msg)
                 },
                 onAmbilDariKategoriLain = { categoryId ->
@@ -216,6 +224,9 @@ fun FintrackNavGraph(
                 categoryId = categoryId,
                 categories = analyticsState.categories,
                 onBackClick = { navController.popBackStack() },
+                onTransactionClick = { transactionId ->
+                    navController.navigate(Screen.DetailTransaksi.createRoute(transactionId))
+                },
                 onSetBudgetClick = {
                     navController.navigate(Screen.AturAnggaran.createRoute(categoryId))
                 }
@@ -284,13 +295,17 @@ fun FintrackNavGraph(
                             categoryId = categoryId,
                             transactionDate = date,
                             userId = authState.userId,
-                            onSuccess = { navController.popBackStack() }
+                            onSuccess = {
+                                analyticsViewModel.fetchAnalyticsData(authState.userId)
+                                navController.popBackStack()
+                            }
                         )
                     }
                 },
                 onDeleteConfirm = {
                     if (txId != null) {
                         homeViewModel.deleteTransaction(txId, authState.userId)
+                        analyticsViewModel.fetchAnalyticsData(authState.userId)
                         navController.popBackStack()
                     }
                 }
