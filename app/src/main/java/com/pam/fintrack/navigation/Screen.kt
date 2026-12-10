@@ -2,6 +2,9 @@ package com.pam.fintrack.navigation
 
 sealed class Screen(val route: String) {
     // Bagian Annita (Auth - Tanpa Navbar)
+    data object DetailTransaksi : Screen("detail_transaksi/{transactionId}") {
+        fun createRoute(transactionId: String) = "detail_transaksi/$transactionId"
+    }
     data object Splash : Screen("splash")
     data object Login : Screen("login")
     data object Register : Screen("register")
@@ -18,5 +21,9 @@ sealed class Screen(val route: String) {
         fun createRoute(categoryId: String) = "detail_kategori/$categoryId"
     }
     data object Profil : Screen("profil")               // Annita
-    data object AturAnggaran : Screen("atur_anggaran")  // Metteu
+    data object AturAnggaran : Screen("atur_anggaran?categoryId={categoryId}") {  // Metteu
+        fun createRoute(categoryId: String? = null) =
+            if (categoryId.isNullOrBlank()) "atur_anggaran" else "atur_anggaran?categoryId=$categoryId"
+    }
+    data object Pengaturan : Screen("pengaturan")
 }

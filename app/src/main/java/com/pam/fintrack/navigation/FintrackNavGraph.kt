@@ -12,29 +12,31 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.pam.fintrack.data.viewmodel.HomeViewModel
 import com.pam.fintrack.ui.analytics.AnalisisScreen
 import com.pam.fintrack.ui.analytics.DetailKategoriScreen
+import com.pam.fintrack.ui.budget.AnggaranScreen
+import com.pam.fintrack.ui.budget.AturAnggaranScreen
+import com.pam.fintrack.ui.catat.CatatScreen
+import com.pam.fintrack.ui.pengaturan.PengaturanScreen
 import com.pam.fintrack.ui.auth.LoginScreen
 import com.pam.fintrack.ui.auth.RegisterScreen
 import com.pam.fintrack.ui.auth.SplashScreen
+import com.pam.fintrack.ui.home.BerandaScreen
 import com.pam.fintrack.ui.placeholder.PlaceholderScreen
 import com.pam.fintrack.ui.profile.ProfilScreen
+import com.pam.fintrack.ui.transaction.DetailTransaksiScreen
+import com.pam.fintrack.ui.transaction.TransaksiScreen
 import com.pam.fintrack.viewmodel.AnalyticsViewModel
 import com.pam.fintrack.viewmodel.AuthViewModel
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 
 @Composable
 fun FintrackNavGraph(
     navController: NavHostController,
     modifier: Modifier = Modifier,
     analyticsViewModel: AnalyticsViewModel = viewModel(),
-    authViewModel: AuthViewModel = viewModel()
+    authViewModel: AuthViewModel = viewModel(),
+    homeViewModel: HomeViewModel = viewModel()
 ) {
     val analyticsState by analyticsViewModel.uiState.collectAsState()
     val authState by authViewModel.authState.collectAsState()
@@ -44,6 +46,7 @@ fun FintrackNavGraph(
     LaunchedEffect(authState.isSuccess) {
         if (authState.isSuccess) {
             analyticsViewModel.fetchAnalyticsData(authState.userId)
+            homeViewModel.fetchDashboardData(authState.userId)
             navController.navigate(Screen.Beranda.route) {
                 popUpTo(0) { inclusive = true }
             }
@@ -112,77 +115,70 @@ fun FintrackNavGraph(
             )
         }
 
-        // 4. TAB NAVBAR UTAMA (BAGIAN DENNO & METTEU - MASIH PLACEHOLDER)
+        // 4. TAB NAVBAR UTAMA (BAGIAN DENNO & METTEU)
         composable(Screen.Beranda.route) {
-            val userName = authState.userName ?: "Pengguna"
-            val initials = userName.trim()
-                .split(" ")
-                .filter { it.isNotEmpty() }
-                .take(2)
-                .joinToString("") { it.first().uppercase() }
-                .ifEmpty { "U" }
-
-            androidx.compose.foundation.layout.Column(
-                modifier = androidx.compose.ui.Modifier
-                    .fillMaxSize()
-                    .background(androidx.compose.ui.graphics.Color(0xFFFAFAFA))
-            ) {
-                // Header Beranda dengan Tombol Avatar Profil di Pojok Kiri Atas
-                androidx.compose.foundation.layout.Row(
-                    modifier = androidx.compose.ui.Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                ) {
-                    androidx.compose.foundation.layout.Box(
-                        modifier = androidx.compose.ui.Modifier
-                            .size(44.dp)
-                            .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(com.pam.fintrack.ui.theme.PR05)
-                            .clickable { navController.navigate(Screen.Profil.route) },
-                        contentAlignment = androidx.compose.ui.Alignment.Center
-                    ) {
-                        androidx.compose.material3.Text(
-                            text = initials,
-                            color = androidx.compose.ui.graphics.Color.White,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                        )
-                    }
-                    androidx.compose.foundation.layout.Spacer(
-                        modifier = androidx.compose.ui.Modifier.width(12.dp)
-                    )
-                    androidx.compose.foundation.layout.Column {
-                        androidx.compose.material3.Text(
-                            text = "Halo, $userName",
-                            style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                            color = com.pam.fintrack.ui.theme.NE09
-                        )
-                        androidx.compose.material3.Text(
-                            text = "Ketuk avatar di kiri atas untuk Profil",
-                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                            color = com.pam.fintrack.ui.theme.NE06
-                        )
-                    }
-                }
-
-                PlaceholderScreen(
-                    title = "Beranda (Denno)",
-                    subtitle = "Halaman utama kelompok"
-                )
+            val homeState by homeViewModel.uiState.collectAsState()
+            LaunchedEffect(authState.userId) {
+                homeViewModel.fetchDashboardData(authState.userId)
             }
+            BerandaScreen(
+                userName = authState.userName ?: "Pengguna",
+                uiState = homeState,
+                onProfileClick = { navController.navigate(Screen.Profil.route) },
+                onSeeAllTransactionsClick = {
+                    navController.navigate(Screen.Transaksi.route) {
+                        popUpTo(Screen.Beranda.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+                onSeeBudgetClick = {
+                    navController.navigate(Screen.Anggaran.route) {
+                        popUpTo(Screen.Beranda.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+                onTransactionClick = { tx ->
+                    navController.navigate(Screen.DetailTransaksi.createRoute(tx.id))
+                }
+            )
         }
         composable(Screen.Transaksi.route) {
-            PlaceholderScreen("Transaksi (Denno)", "Halaman riwayat transaksi")
+            val homeState by homeViewModel.uiState.collectAsState()
+            TransaksiScreen(
+                uiState = homeState,
+                onTransactionClick = { tx ->
+                    navController.navigate(Screen.DetailTransaksi.createRoute(tx.id))
+                }
+            )
         }
-        composable(Screen.Catat.route) {
-            PlaceholderScreen("Catat Transaksi (Metteu)", "Halaman tambah transaksi")
-        }
-        composable(Screen.Anggaran.route) {
-            PlaceholderScreen("Anggaran (Metteu)", "Halaman batas anggaran")
+        composable(Screen.Catat.route) { entry ->
+            val pesan by entry.savedStateHandle.getStateFlow<String?>(KEY_PESAN, null).collectAsState()
+            CatatScreen(
+                userId = authState.userId,
+                pesan = pesan,
+                onPesanShown = { entry.savedStateHandle[KEY_PESAN] = null },
+                onBack = { navController.popBackStack() },
+                onSaved = { msg ->
+                    homeViewModel.fetchDashboardData(authState.userId)
+                    navController.kembaliDenganPesan(msg)
+                },
+                onAmbilDariKategoriLain = { categoryId ->
+                    navController.navigate(Screen.AturAnggaran.createRoute(categoryId))
+                }
+            )
         }
 
-// 5. ANALISIS UC-3 (ANNITA)
+        composable(Screen.Anggaran.route) { entry ->
+            val pesan by entry.savedStateHandle.getStateFlow<String?>(KEY_PESAN, null).collectAsState()
+            AnggaranScreen(
+                userId = authState.userId,
+                pesan = pesan,
+                onPesanShown = { entry.savedStateHandle[KEY_PESAN] = null },
+                onAtur = { categoryId -> navController.navigate(Screen.AturAnggaran.createRoute(categoryId)) }
+            )
+        }
+
+        // 5. ANALISIS UC-3 (ANNITA)
         composable(Screen.Analisis.route) {
             LaunchedEffect(Unit) {
                 if (analyticsState.categories.isEmpty() && !analyticsState.isLoading) {
@@ -221,12 +217,11 @@ fun FintrackNavGraph(
                 categories = analyticsState.categories,
                 onBackClick = { navController.popBackStack() },
                 onSetBudgetClick = {
-                    navController.navigate(Screen.AturAnggaran.route)
+                    navController.navigate(Screen.AturAnggaran.createRoute(categoryId))
                 }
             )
         }
 
-        // 7. PROFIL (ANNITA)
         // 7. PROFIL (ANNITA)
         composable(Screen.Profil.route) {
             ProfilScreen(
@@ -234,7 +229,7 @@ fun FintrackNavGraph(
                 userEmail = authState.userEmail ?: "Belum ada email",
                 onBackClick = { navController.popBackStack() },
                 onPengaturanClick = {
-                    // Nanti diarahkan ke Pengaturan Metteu
+                    navController.navigate(Screen.Pengaturan.route)
                 },
                 onLogoutClick = {
                     authViewModel.logout()
@@ -245,9 +240,68 @@ fun FintrackNavGraph(
             )
         }
 
-        // 8. ATUR ANGGARAN (METTEU - PLACEHOLDER)
-        composable(Screen.AturAnggaran.route) {
-            PlaceholderScreen("Atur Anggaran (Metteu)", "Halaman pengaturan budget")
+        // 8. ATUR ANGGARAN (METTEU)
+        composable(
+            route = Screen.AturAnggaran.route,
+            arguments = listOf(navArgument("categoryId") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            })
+        ) {
+            AturAnggaranScreen(
+                userId = authState.userId,
+                onBack = { navController.popBackStack() },
+                onSaved = { msg -> navController.kembaliDenganPesan(msg) }
+            )
+        }
+
+        composable(Screen.Pengaturan.route) {
+            PengaturanScreen(onBack = { navController.popBackStack() })
+        }
+
+        // 9. DETAIL TRANSAKSI (DENNO)
+        composable(
+            route = Screen.DetailTransaksi.route,
+            arguments = listOf(navArgument("transactionId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val txId = backStackEntry.arguments?.getString("transactionId")
+            val homeState by homeViewModel.uiState.collectAsState()
+            val transaction = homeState.transactions.find { it.id == txId }
+
+            DetailTransaksiScreen(
+                transaction = transaction,
+                categories = homeState.categoryMap.values.toList(),
+                isLoading = homeState.isLoading,
+                onBackClick = { navController.popBackStack() },
+                onSaveEdit = { title, amount, type, categoryId, date ->
+                    if (txId != null) {
+                        homeViewModel.updateTransaction(
+                            transactionId = txId,
+                            title = title,
+                            amount = amount,
+                            type = type,
+                            categoryId = categoryId,
+                            transactionDate = date,
+                            userId = authState.userId,
+                            onSuccess = { navController.popBackStack() }
+                        )
+                    }
+                },
+                onDeleteConfirm = {
+                    if (txId != null) {
+                        homeViewModel.deleteTransaction(txId, authState.userId)
+                        navController.popBackStack()
+                    }
+                }
+            )
         }
     }
+}
+
+const val KEY_PESAN = "pesan"
+
+fun NavHostController.kembaliDenganPesan(pesan: String) {
+    previousBackStackEntry?.savedStateHandle?.set(KEY_PESAN, pesan)
+    popBackStack()
 }
