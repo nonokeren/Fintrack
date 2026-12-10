@@ -36,5 +36,26 @@ interface SupabaseApiService {
     suspend fun signInWithGoogle(
         @retrofit2.http.Body request: GoogleIdTokenRequest
     ): AuthResponse
+
+
+    // Mengambil semua transaksi (income & expense) urut terbaru
+    @GET("rest/v1/transactions")
+    suspend fun getAllTransactions(
+        @Query("select") select: String = "*",
+        @Query("order") order: String = "transaction_date.desc"
+    ): List<TransactionDto>
+
+    // Mengubah data transaksi berdasarkan ID
+    @retrofit2.http.PATCH("rest/v1/transactions")
+    suspend fun updateTransaction(
+        @Query("id") idFilter: String, // format: "eq.<id>"
+        @retrofit2.http.Body body: Map<String, @JvmSuppressWildcards Any>
+    )
+
+    // Menghapus transaksi berdasarkan ID
+    @retrofit2.http.DELETE("rest/v1/transactions")
+    suspend fun deleteTransaction(
+        @Query("id") idFilter: String // format: "eq.<id>"
+    )
 }
 

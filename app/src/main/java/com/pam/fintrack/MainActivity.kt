@@ -38,10 +38,19 @@ class MainActivity : ComponentActivity() {
                             FintrackBottomBar(
                                 currentRoute = currentRoute,
                                 onNavigate = { route ->
-                                    navController.navigate(route) {
-                                        popUpTo(Screen.Beranda.route) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
+                                    if (route == Screen.Beranda.route) {
+                                        navController.popBackStack(
+                                            route = Screen.Beranda.route,
+                                            inclusive = false
+                                        )
+                                    } else {
+                                        navController.navigate(route) {
+                                            popUpTo(Screen.Beranda.route) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
                                     }
                                 }
                             )
