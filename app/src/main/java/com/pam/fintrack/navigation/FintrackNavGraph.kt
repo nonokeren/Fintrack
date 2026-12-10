@@ -192,6 +192,11 @@ fun FintrackNavGraph(
                 categoryId = categoryId,
                 categories = analyticsState.categories,
                 onBackClick = { navController.popBackStack() },
+                onTransactionClick = { transactionId ->
+                    navController.navigate(
+                        Screen.DetailTransaksi.route.replace("{transactionId}", transactionId)
+                    )
+                },
                 onSetBudgetClick = {
                     navController.navigate(Screen.AturAnggaran.route)
                 }
