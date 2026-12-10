@@ -15,6 +15,10 @@ import androidx.navigation.navArgument
 import com.pam.fintrack.data.viewmodel.HomeViewModel
 import com.pam.fintrack.ui.analytics.AnalisisScreen
 import com.pam.fintrack.ui.analytics.DetailKategoriScreen
+import com.pam.fintrack.ui.budget.AnggaranScreen
+import com.pam.fintrack.ui.budget.AturAnggaranScreen
+import com.pam.fintrack.ui.catat.CatatScreen
+import com.pam.fintrack.ui.pengaturan.PengaturanScreen
 import com.pam.fintrack.ui.auth.LoginScreen
 import com.pam.fintrack.ui.auth.RegisterScreen
 import com.pam.fintrack.ui.auth.SplashScreen
@@ -147,11 +151,31 @@ fun FintrackNavGraph(
                 }
             )
         }
-        composable(Screen.Catat.route) {
-            PlaceholderScreen("Catat Transaksi (Metteu)", "Halaman tambah transaksi")
+        composable(Screen.Catat.route) { entry ->
+            val pesan by entry.savedStateHandle.getStateFlow<String?>(KEY_PESAN, null).collectAsState()
+            CatatScreen(
+                userId = authState.userId,
+                pesan = pesan,
+                onPesanShown = { entry.savedStateHandle[KEY_PESAN] = null },
+                onBack = { navController.popBackStack() },
+                onSaved = { msg ->
+                    homeViewModel.fetchDashboardData(authState.userId)
+                    navController.kembaliDenganPesan(msg)
+                },
+                onAmbilDariKategoriLain = { categoryId ->
+                    navController.navigate(Screen.AturAnggaran.createRoute(categoryId))
+                }
+            )
         }
-        composable(Screen.Anggaran.route) {
-            PlaceholderScreen("Anggaran (Metteu)", "Halaman batas anggaran")
+
+        composable(Screen.Anggaran.route) { entry ->
+            val pesan by entry.savedStateHandle.getStateFlow<String?>(KEY_PESAN, null).collectAsState()
+            AnggaranScreen(
+                userId = authState.userId,
+                pesan = pesan,
+                onPesanShown = { entry.savedStateHandle[KEY_PESAN] = null },
+                onAtur = { categoryId -> navController.navigate(Screen.AturAnggaran.createRoute(categoryId)) }
+            )
         }
 
         // 5. ANALISIS UC-3 (ANNITA)
@@ -198,7 +222,7 @@ fun FintrackNavGraph(
                     )
                 },
                 onSetBudgetClick = {
-                    navController.navigate(Screen.AturAnggaran.route)
+                    navController.navigate(Screen.AturAnggaran.createRoute(categoryId))
                 }
             )
         }
@@ -210,7 +234,7 @@ fun FintrackNavGraph(
                 userEmail = authState.userEmail ?: "Belum ada email",
                 onBackClick = { navController.popBackStack() },
                 onPengaturanClick = {
-                    // Nanti diarahkan ke Pengaturan Metteu
+                    navController.navigate(Screen.Pengaturan.route)
                 },
                 onLogoutClick = {
                     authViewModel.logout()
@@ -221,9 +245,24 @@ fun FintrackNavGraph(
             )
         }
 
-        // 8. ATUR ANGGARAN (METTEU - PLACEHOLDER)
-        composable(Screen.AturAnggaran.route) {
-            PlaceholderScreen("Atur Anggaran (Metteu)", "Halaman pengaturan budget")
+        // 8. ATUR ANGGARAN (METTEU)
+        composable(
+            route = Screen.AturAnggaran.route,
+            arguments = listOf(navArgument("categoryId") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            })
+        ) {
+            AturAnggaranScreen(
+                userId = authState.userId,
+                onBack = { navController.popBackStack() },
+                onSaved = { msg -> navController.kembaliDenganPesan(msg) }
+            )
+        }
+
+        composable(Screen.Pengaturan.route) {
+            PengaturanScreen(onBack = { navController.popBackStack() })
         }
 
         // 9. DETAIL TRANSAKSI (DENNO)
@@ -263,4 +302,11 @@ fun FintrackNavGraph(
             )
         }
     }
+}
+
+const val KEY_PESAN = "pesan"
+
+fun NavHostController.kembaliDenganPesan(pesan: String) {
+    previousBackStackEntry?.savedStateHandle?.set(KEY_PESAN, pesan)
+    popBackStack()
 }
