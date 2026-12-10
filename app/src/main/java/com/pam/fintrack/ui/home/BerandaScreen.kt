@@ -41,6 +41,7 @@ fun BerandaScreen(
     onProfileClick: () -> Unit,
     onSeeAllTransactionsClick: () -> Unit,
     onSeeBudgetClick: () -> Unit = {},
+    onTopCategoryClick: (String) -> Unit = {},
     onTransactionClick: (TransactionDto) -> Unit
 ) {
     val initials = userName.trim()
@@ -125,7 +126,19 @@ fun BerandaScreen(
 
         // 5. Widget Kategori Terbesar Bulan Ini
         item {
-            TopCategoryWidgetCard(uiState = uiState)
+            TopCategoryWidgetCard(
+                uiState = uiState,
+                onClick = {
+                    val matchedCategoryId = uiState.categoryMap.values
+                        .find { it.name.equals(uiState.topCategoryName, ignoreCase = true) }
+                        ?.id
+                        ?: uiState.topCategoryName.trim().lowercase()
+
+                    if (matchedCategoryId.isNotBlank()) {
+                        onTopCategoryClick(matchedCategoryId)
+                    }
+                }
+            )
         }
 
         // 6. Header Section Transaksi Terbaru
@@ -425,11 +438,17 @@ private fun RemainingBudgetWidgetCard(
 }
 
 @Composable
-private fun TopCategoryWidgetCard(uiState: HomeUiState) {
+private fun TopCategoryWidgetCard(
+    uiState: HomeUiState,
+    onClick: () -> Unit = {}
+) {
     val badgeColor = parseHexColor(uiState.topCategoryColorHex)
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
