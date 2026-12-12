@@ -14,6 +14,7 @@ interface SupabaseApiService {
     // Mengambil transaksi pengeluaran (expense) dari tabel transactions
     @GET("rest/v1/transactions")
     suspend fun getExpenseTransactions(
+        @Query("user_id") userIdFilter: String, // format: "eq.<userId>"
         @Query("type") typeFilter: String = "eq.expense",
         @Query("select") select: String = "*",
         @Query("order") order: String = "transaction_date.desc"
@@ -40,6 +41,7 @@ interface SupabaseApiService {
     // Mengambil semua transaksi (income & expense) urut terbaru
     @GET("rest/v1/transactions")
     suspend fun getAllTransactions(
+        @Query("user_id") userIdFilter: String, // format: "eq.<userId>"
         @Query("select") select: String = "*",
         @Query("order") order: String = "transaction_date.desc"
     ): List<TransactionDto>

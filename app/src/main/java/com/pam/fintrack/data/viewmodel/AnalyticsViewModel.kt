@@ -47,31 +47,37 @@ data class AnalyticsUiState(
 
 class AnalyticsViewModel : ViewModel() {
 
-    private val _uiState = MutableStateFlow(AnalyticsUiState(isLoading = true))
+    private val _uiState = MutableStateFlow(AnalyticsUiState(isLoading = false))
     val uiState: StateFlow<AnalyticsUiState> = _uiState.asStateFlow()
 
     private var cachedCategories: List<CategoryDto> = emptyList()
     private var cachedUserTransactions: List<TransactionDto> = emptyList()
     private var activeUserId: String? = null
 
-    init {
-        fetchAnalyticsData()
-    }
-
     fun fetchAnalyticsData(currentUserId: String? = activeUserId) {
         activeUserId = currentUserId
+
+        // Jika belum login / userId kosong, paksa tampilkan empty state
+        if (currentUserId.isNullOrBlank()) {
+            cachedUserTransactions = emptyList()
+            _uiState.value = _uiState.value.copy(
+                isLoading = false,
+                categories = emptyList(),
+                totalExpense = 0L,
+                errorMessage = null
+            )
+            return
+        }
+
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
             try {
                 cachedCategories = RetrofitClient.apiService.getCategories()
-                val remoteTransactions = RetrofitClient.apiService.getExpenseTransactions()
+                val remoteTransactions = RetrofitClient.apiService.getExpenseTransactions(userIdFilter = "eq.$currentUserId")
 
-                cachedUserTransactions = if (!currentUserId.isNullOrBlank()) {
-                    remoteTransactions.filter {
-                        it.userId.equals(currentUserId, ignoreCase = true)
-                    }
-                } else {
-                    remoteTransactions
+                // Hanya ambil transaksi milik user yang sedang login (abaikan user_id == null)
+                cachedUserTransactions = remoteTransactions.filter {
+                    !it.userId.isNullOrBlank() && it.userId.equals(currentUserId, ignoreCase = true)
                 }
 
                 applyPeriodFilter(
@@ -88,9 +94,16 @@ class AnalyticsViewModel : ViewModel() {
         }
     }
 
+    // Panggil saat Logout agar cache data akun sebelumnya bersih
+    fun clearAnalyticsData() {
+        activeUserId = null
+        cachedUserTransactions = emptyList()
+        _uiState.value = AnalyticsUiState(isLoading = false)
+    }
+
     fun selectPeriod(period: AnalyticsPeriod) {
         _uiState.value = _uiState.value.copy(selectedPeriod = period, errorMessage = null)
-        if (cachedCategories.isEmpty()) {
+        if (cachedCategories.isEmpty() && !activeUserId.isNullOrBlank()) {
             fetchAnalyticsData(activeUserId)
         } else {
             applyPeriodFilter(
@@ -108,7 +121,7 @@ class AnalyticsViewModel : ViewModel() {
             customEndMillis = endMillis,
             errorMessage = null
         )
-        if (cachedCategories.isEmpty()) {
+        if (cachedCategories.isEmpty() && !activeUserId.isNullOrBlank()) {
             fetchAnalyticsData(activeUserId)
         } else {
             applyPeriodFilter(

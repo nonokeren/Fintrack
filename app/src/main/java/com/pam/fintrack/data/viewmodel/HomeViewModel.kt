@@ -52,17 +52,24 @@ class HomeViewModel : ViewModel() {
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     fun fetchDashboardData(userId: String?) {
+        // Jika belum login / userId kosong, reset state agar data akun lain tidak muncul
+        if (userId.isNullOrBlank()) {
+            _uiState.value = HomeUiState(isLoading = false)
+            return
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             try {
                 val categories = RetrofitClient.apiService.getCategories()
-                val allTransactions = RetrofitClient.apiService.getAllTransactions()
+                val allTransactions = RetrofitClient.apiService.getAllTransactions(
+                    userIdFilter = "eq.$userId"
+                )
                 val catMap = categories.associateBy { it.id }
 
-                val userTransactions = if (!userId.isNullOrBlank()) {
-                    allTransactions.filter { it.userId == userId || it.userId == null }
-                } else {
-                    allTransactions
+                // Hanya ambil transaksi milik userId yang sedang login (tanpa user_id == null)
+                val userTransactions = allTransactions.filter {
+                    !it.userId.isNullOrBlank() && it.userId.equals(userId, ignoreCase = true)
                 }
 
                 val income = userTransactions
@@ -164,6 +171,10 @@ class HomeViewModel : ViewModel() {
                 }
             }
         }
+    }
+
+    fun clearDashboardData() {
+        _uiState.value = HomeUiState(isLoading = false)
     }
 
     fun deleteTransaction(transactionId: String, userId: String?) {
